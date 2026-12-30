@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityNameInput, ActivitySettings } from './ActivityComponents';
 import {
-  ArrowRight, CalendarDays, Check, ChevronRight, CircleDot, Clock3, History,
-  MoonStar, Pause, Pencil, Play, Plus, RotateCcw, Sparkles, Square, Timer, X
+  ArrowRight, CalendarDays, Check, ChevronRight, Clock3, History,
+  Pause, Play, Plus, RotateCcw, Settings, Sparkles, Square, Timer, X
 } from 'lucide-react';
 import {
   checkpointRunningSession, deleteManualSession, getAllIntervals, getAllSessions, getRecoveryCandidate,
@@ -19,6 +19,7 @@ import CalendarPage from './components/CalendarPage';
 import ReminderMonitor from './components/ReminderMonitor';
 import InsightsPage from './components/InsightsPage';
 import ManualSessionForm from './components/ManualSessionForm';
+import DayStrip from './components/DayStrip';
 
 type View = 'focus' | 'history' | 'calendar' | 'insights' | 'settings';
 const TIME_ZONE = DEFAULT_TIME_ZONE;
@@ -29,7 +30,7 @@ function dateLabel(timestamp: number): string {
 }
 
 function statusLabel(status: StudySession['status']): string {
-  return status === 'running' ? 'IN FOCUS' : status === 'paused' ? 'PAUSED' : 'COMPLETED';
+  return status === 'running' ? 'In focus' : status === 'paused' ? 'Paused' : 'Completed';
 }
 
 function App() {
@@ -270,37 +271,26 @@ function App() {
 
   return (
     <div className="app-shell">
-      <ReminderMonitor />
       <header className="topbar">
         <a className="brand" href="#focus" onClick={(event) => { event.preventDefault(); setView('focus'); }}>
           <span className="brand-mark"><Clock3 size={18} strokeWidth={1.7} /></span>
           <span className="brand-copy"><span className="brand-name">STILL</span><span className="brand-tagline">A little more intentional.</span></span>
         </a>
-        <div className="topbar-right">
-          <div className="local-clock"><span className="live-dot" /><span className="clock-zone">TEHRAN · IRST</span><span className="clock-value">{clock}</span></div>
-          <div className="topbar-divider" />
-          <span className="offline-indicator"><span /> LOCAL STORAGE</span>
-        </div>
+        <nav className="view-tabs" aria-label="Main navigation">
+          {([['focus', 'Focus', Timer], ['history', 'History', History], ['calendar', 'Calendar', CalendarDays], ['insights', 'Insights', Sparkles], ['settings', 'Settings', Settings]] as const).map(([id, label, Icon]) => (
+            <button key={id} className={view === id ? 'view-tab active' : 'view-tab'} aria-current={view === id ? 'page' : undefined} onClick={() => setView(id)}><Icon size={18} /> {label}</button>
+          ))}
+        </nav>
+        <div className="local-clock" title="Tehran time"><span className="clock-zone">Tehran</span><span className="clock-value">{clock}</span></div>
       </header>
 
       <main className="main-content">
         <div className="page-intro">
-          <div>
-            {/* <div className="eyebrow">YOUR PERSONAL TIMEKEEPER</div> */}
-            <h1>{view === 'focus' ? 'Stay with the work.' : view === 'history' ? 'Look back, clearly.' : view === 'settings' ? 'Keep your catalog clear.' : view === 'calendar' ? 'Plan the next step.' : 'Insights, in time.'}</h1>
-            <p>{view === 'focus' ? 'Give your attention to one thing at a time.' : view === 'history' ? 'Every focused interval, accounted for.' : view === 'settings' ? 'Manage the activities attached to your sessions.' : view === 'calendar' ? 'Make space for what you will study next.' : 'A clearer picture of how you spend your focus.'}</p>
-          </div>
-          <div className="today-date"><CalendarDays size={14} /> {dateLabel(now)}</div>
+          <h1>{view === 'focus' ? 'Focus' : view === 'history' ? 'History' : view === 'settings' ? 'Settings' : view === 'calendar' ? 'Calendar' : 'Insights'}</h1>
+          <div className="today-date" dir="rtl">{dateLabel(now)}</div>
         </div>
 
-        <nav className="view-tabs" aria-label="Main navigation">
-          <button className={view === 'focus' ? 'view-tab active' : 'view-tab'} onClick={() => setView('focus')}><Timer size={16} /> Focus</button>
-          <button className={view === 'history' ? 'view-tab active' : 'view-tab'} onClick={() => setView('history')}><History size={16} /> History</button>
-          <button className={view === 'calendar' ? 'view-tab active' : 'view-tab'} onClick={() => setView('calendar')}><CalendarDays size={16} /> Calendar</button>
-          <button className={view === 'insights' ? 'view-tab active' : 'view-tab'} onClick={() => setView('insights')}><Sparkles size={16} /> Insights</button>
-          <button className={view === 'settings' ? 'view-tab active' : 'view-tab'} onClick={() => setView('settings')}><Pencil size={16} /> Settings</button>
-        </nav>
-
+        <ReminderMonitor showPrompt={view === 'calendar' || view === 'settings'} />
         {error && <div className="error-banner" role="alert"><span>{error}</span><button aria-label="Dismiss error" onClick={() => setError('')}><X size={16} /></button></div>}
 
         {loading ? (
@@ -311,83 +301,68 @@ function App() {
           <section className="focus-layout">
             <div className={'timer-card ' + (currentSession?.status === 'running' ? 'is-running' : '')}>
               <div className="timer-card-top">
-                <span className="session-kicker">CURRENT SESSION</span>
                 <span className={'session-status ' + (currentSession?.status === 'running' ? 'status-running' : '')}>
-                  <span className="status-indicator" />{currentSession ? statusLabel(currentSession.status) : 'READY TO BEGIN'}
+                  <span className="status-indicator" />{currentSession ? statusLabel(currentSession.status) : 'Ready to start'}
                 </span>
+                {currentSession && <span className="autosave"><Check size={14} /> {saving ? 'Saving' : 'Saved'}</span>}
               </div>
-              <div className="timer-center">
-                <div className="timer-digits" aria-label={'Study time ' + formatDuration(activeDuration)}>{formatDuration(activeDuration)}</div>
-                {/* <div className="timer-label">TIME IN FOCUS</div> */}
-                {/* <p className="timer-description">
-                  {currentSession?.status === 'running' ? 'Your attention is being counted.' :
-                    currentSession?.status === 'paused' ? 'Paused time stays outside your total.' :
-                    'Start when you are ready. The rest can wait.'}
-                </p> */}
+
+              <div className="session-name">
+                <label className="field-label" htmlFor="session-title">What are you studying?</label>
+                <ActivityNameInput value={title} onChange={setTitle} disabled={busy} sessionId={currentSession?.id} />
               </div>
+
+              <div className="timer-digits" aria-label={'Study time ' + formatDuration(activeDuration)}>{formatDuration(activeDuration)}</div>
+
               <div className="timer-controls">
                 <button className="primary-button" disabled={busy} onClick={() => void toggleSession()}>
-                  {currentSession?.status === 'running' ? <><Pause size={17} fill="currentColor" /> Pause session</> :
-                    currentSession?.status === 'paused' ? <><Play size={17} fill="currentColor" /> Resume session</> :
-                    <><Play size={17} fill="currentColor" /> Start studying</>}
+                  {currentSession?.status === 'running' ? <><Pause size={18} fill="currentColor" /> Pause session</> :
+                    currentSession?.status === 'paused' ? <><Play size={18} fill="currentColor" /> Resume session</> :
+                    <><Play size={18} fill="currentColor" /> Start studying</>}
                 </button>
                 {currentSession && <button className="stop-button" disabled={busy} onClick={() => void finishSession()}><Square size={14} fill="currentColor" /> Stop</button>}
-                {currentSession?.status === 'paused' && <button className="quiet-button" onClick={startNewSession}><Plus size={15} /> New session</button>}
+                {currentSession?.status === 'paused' && <button className="quiet-button" onClick={startNewSession}><Plus size={16} /> New session</button>}
               </div>
-              <div className="keyboard-hint"><kbd>SPACE</kbd><span>pause or resume</span></div>
-              {/* <div className="timer-bottom">
-                <span><span className="bottom-dot" /> {currentSession?.status === 'running' ? 'Counting active time' : 'Only active intervals are counted'}</span>
-                <span>NO DISTRACTIONS, JUST TIME.</span>
-              </div> */}
+              <div className="keyboard-hint">Press <kbd>Space</kbd> to start, pause or resume</div>
+
+              <label className="field-label note-label" htmlFor="session-note">Note</label>
+              <textarea id="session-note" className="note-input" value={note} maxLength={4000}
+                onChange={(event) => setNote(event.target.value)}
+                onBlur={() => {
+                  if (currentSession && (title !== currentSession.title || note !== currentSession.note)) {
+                    void persistSessionDetails(currentSession.id, title, note);
+                  }
+                }}
+                placeholder="A question, a thought, or where to continue" rows={2} />
             </div>
 
-            <div className="detail-grid">
-              <section className="detail-card session-detail">
-                <div className="detail-heading">
-                  <span className="detail-icon"><Pencil size={15} /></span><span>SESSION DETAILS</span>
-                  {currentSession && <span className="autosave"><Check size={12} /> {saving ? 'SAVING' : 'SAVED'}</span>}
-                </div>
-                <label className="field-label" htmlFor="session-title">SESSION NAME</label>
-                <ActivityNameInput value={title} onChange={setTitle} disabled={busy} sessionId={currentSession?.id} />
-                <label className="field-label note-label" htmlFor="session-note">NOTE</label>
-                <textarea id="session-note" className="note-input" value={note} maxLength={4000}
-                  onChange={(event) => setNote(event.target.value)}
-                  onBlur={() => {
-                    if (currentSession && (title !== currentSession.title || note !== currentSession.note)) {
-                      void persistSessionDetails(currentSession.id, title, note);
-                    }
-                  }}
-                  placeholder="Capture a thought, a question, or where to continue…" rows={3} />
-                {!currentSession && <p className="field-footnote">Your title and note will be saved when you start.</p>}
-              </section>
-
-              <section className="detail-card today-card">
-                <div className="detail-heading"><span className="detail-icon"><MoonStar size={15} /></span><span>YOUR DAY</span></div>
+            <aside className="focus-side">
+              <section className="today-card">
+                <h2>Today</h2>
                 <div className="today-total">{formatCompactDuration(todayTotal)}</div>
-                <div className="today-caption">FOCUSED TODAY · TEHRAN TIME</div>
-                <div className="today-footnote"><span>{todaySessions} sessions</span><button onClick={() => setView('history')}>View history <ArrowRight size={13} /></button></div>
+                <DayStrip date={todayKey} intervals={intervals} now={now} timeZone={TIME_ZONE} />
+                <div className="today-footnote"><span>{todaySessions} {todaySessions === 1 ? 'session' : 'sessions'}</span><button onClick={() => setView('history')}>View history <ArrowRight size={14} /></button></div>
               </section>
-            </div>
 
-            {creating && pausedSessions.length > 0 && (
-              <section className="paused-list">
-                <div className="paused-list-heading"><div><div className="eyebrow">PICK UP WHERE YOU LEFT OFF</div><h2>Paused sessions</h2></div><span>{pausedSessions.length} SAVED</span></div>
-                {pausedSessions.map((session) => {
-                  const duration = getSessionDurationMs(intervals.filter((item) => item.sessionId === session.id), now);
-                  return (
-                    <button key={session.id} className="paused-row" onClick={() => selectPausedSession(session)}>
-                      <span className="paused-row-icon"><CircleDot size={15} /></span>
-                      <span className="paused-row-copy"><strong>{session.title}</strong><small>{session.note || 'No note attached'}</small></span>
-                      <span className="paused-row-time">{formatCompactDuration(duration)}</span><ChevronRight size={16} />
-                    </button>
-                  );
-                })}
-              </section>
-            )}
+              {creating && pausedSessions.length > 0 && (
+                <section className="paused-list">
+                  <h2>Paused sessions</h2>
+                  {pausedSessions.map((session) => {
+                    const duration = getSessionDurationMs(intervals.filter((item) => item.sessionId === session.id), now);
+                    return (
+                      <button key={session.id} className="paused-row" onClick={() => selectPausedSession(session)}>
+                        <span className="paused-row-copy"><strong>{session.title}</strong><small>{session.note || 'No note'}</small></span>
+                        <span className="paused-row-time">{formatCompactDuration(duration)}</span><ChevronRight size={16} />
+                      </button>
+                    );
+                  })}
+                </section>
+              )}
+            </aside>
           </section>
         ) : view === 'history' ? (
           <section className="history-layout">
-            <div className="history-header"><div><div className="eyebrow">YOUR STUDY RECORD</div><h2>Past sessions</h2></div><div className="history-actions"><div className="history-zone">DAILY TOTALS · ASIA/TEHRAN</div>
+            <div className="history-header"><p className="page-note">Daily totals use Tehran time.</p><div className="history-actions">
               {!addingPast && <button className="quiet-button" onClick={() => setAddingPast(true)}><Plus size={15} /> Add past session</button>}
             </div></div>
             {addingPast && <ManualSessionForm onCancel={() => setAddingPast(false)}
@@ -411,19 +386,13 @@ function App() {
         ) : null}
       </main>
 
-      {/* <footer className="app-footer">
-        <span>STILL <i>·</i> FOCUS TIME</span>
-        <span><span className="footer-status-dot" /> {storagePersistent ? 'PERSISTENT LOCAL STORAGE' : 'LOCAL STORAGE · KEEP A BACKUP'}</span>
-        <span>BUILT FOR YOUR ATTENTION</span>
-      </footer> */}
-
       {recovery && (
         <div className="modal-backdrop" role="presentation">
           <section className="recovery-modal" role="dialog" aria-modal="true" aria-labelledby="recovery-title">
-            <div className="recovery-icon"><RotateCcw size={19} /></div><div className="eyebrow">SESSION RECOVERY</div>
+            <div className="recovery-icon"><RotateCcw size={19} /></div>
             <h2 id="recovery-title">Welcome back.</h2>
             <p className="recovery-copy"><strong>{recovery.session.title}</strong> was running when Still was last closed. Should the time since the last checkpoint count as study time?</p>
-            <div className="checkpoint-row"><span>LAST CHECKPOINT</span><strong>{formatClock(recovery.interval.checkpointAt, TIME_ZONE)}</strong></div>
+            <div className="checkpoint-row"><span>Last saved</span><strong>{formatClock(recovery.interval.checkpointAt, TIME_ZONE)}</strong></div>
             <button className="primary-button recovery-primary" disabled={busy} onClick={() => void chooseRecovery(true)}><Check size={16} /> Count the time & continue</button>
             <button className="recovery-secondary" disabled={busy} onClick={() => void chooseRecovery(false)}>Exclude the gap & pause session</button>
             <p className="recovery-footnote">Time before the checkpoint is saved and will not be lost.</p>
@@ -446,7 +415,7 @@ function HistoryDay({ day, expandedId, onSelect, onEdit, onDelete }: HistoryDayP
   return (
     <section className="history-day">
       <div className="history-day-heading">
-        <div><h3>{formatDateLabel(day.date, TIME_ZONE)}</h3><span>{day.sessions.length} {day.sessions.length === 1 ? 'SESSION' : 'SESSIONS'}</span></div>
+        <div><h3>{formatDateLabel(day.date, TIME_ZONE)}</h3><span>{day.sessions.length} {day.sessions.length === 1 ? 'session' : 'sessions'}</span></div>
         <strong>{formatCompactDuration(day.durationMs)}</strong>
       </div>
       <div className="history-session-list">
@@ -503,17 +472,16 @@ function HistorySessionRow({ session, durationMs, expanded, onSelect, onEdit, on
   return (
     <article className="history-session">
       <button className="history-session-main" onClick={onSelect} aria-expanded={expanded}>
-        <span className={'history-session-mark ' + (session.status === 'running' ? 'mark-running' : '')}><CircleDot size={15} /></span>
         <span className="history-session-copy">
           <strong>{session.title}</strong>
-          <span>{formatClock(session.startedAt, TIME_ZONE).slice(0, 5)} · {statusLabel(session.status)}{session.source === 'manual' ? ' · ADDED MANUALLY' : ''}</span>
+          <span><bdi>{formatClock(session.startedAt, TIME_ZONE).slice(0, 5)}{session.endedAt ? '–' + formatClock(session.endedAt, TIME_ZONE).slice(0, 5) : ''}</bdi>{session.status !== 'completed' ? ', ' + statusLabel(session.status).toLowerCase() : ''}{session.source === 'manual' ? ', added manually' : ''}</span>
         </span>
         <span className="history-session-duration">{formatCompactDuration(durationMs)}</span>
         <ChevronRight className={expanded ? 'chevron-open' : ''} size={16} />
       </button>
       {expanded && (
         <div className="history-session-details">
-          <label className="field-label" htmlFor={'history-title-' + session.id}>SESSION NAME</label>
+          <label className="field-label" htmlFor={'history-title-' + session.id}>Session name</label>
           <input id={'history-title-' + session.id} className="title-input" value={titleDraft}
             maxLength={80} onChange={(event) => setTitleDraft(event.target.value)}
             onBlur={() => {
@@ -521,7 +489,7 @@ function HistorySessionRow({ session, durationMs, expanded, onSelect, onEdit, on
                 void onEdit(session.id, titleDraft, noteDraft);
               }
             }} />
-          <label className="field-label note-label" htmlFor={'history-note-' + session.id}>NOTE</label>
+          <label className="field-label note-label" htmlFor={'history-note-' + session.id}>Note</label>
           <textarea id={'history-note-' + session.id} className="note-input" value={noteDraft}
             maxLength={4000} rows={3} onChange={(event) => setNoteDraft(event.target.value)}
             onBlur={() => {

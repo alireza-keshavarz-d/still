@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, Play, CheckCircle2, SkipForward, XCircle, Pencil } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CalendarClock, Plus, Play, CheckCircle2, SkipForward, XCircle, Pencil } from 'lucide-react';
 import { createPlannedSession, createStudyPlan, getAllPlannedSessions, skipSession, cancelSession, rescheduleSession, updatePlannedSession } from '../data/planningRepository';
 import { addCalendarDays } from '../domain/planning/dateMath';
 import { DEFAULT_TIME_ZONE } from '../domain/types';
@@ -90,50 +90,50 @@ export default function CalendarPage({ onStartPlannedSession, completedSessionTi
 
   return <section className="calendar-page">
     <div className="calendar-heading">
-      <div><div className="eyebrow">YOUR STUDY SCHEDULE</div><h2>Calendar</h2></div>
+      <div className="calendar-title"><h2 className="sr-only">Calendar</h2></div>
       <div className="calendar-heading-actions"><div className="calendar-view-switch" aria-label="Calendar view">{(['month', 'week', 'agenda'] as const).map((mode) => <button key={mode} className={viewMode === mode ? 'active' : ''} onClick={() => setViewMode(mode)}>{mode}</button>)}</div><button className="quiet-button" onClick={() => { setDate(selected); setShowSequence((v) => !v); setShowCreate(false); }}>Build a sequence</button><button className="primary-button" onClick={() => { setDate(selected); setShowCreate((v) => !v); setShowSequence(false); }}><Plus size={15}/> Plan session</button></div>
     </div>
     {completedSessionTitle && <div className="calendar-next-step"><span>Completed: <strong>{completedSessionTitle}</strong></span><button onClick={() => { setDate(today()); setPlanTitle("Continue: " + completedSessionTitle); setShowSequence(true); setShowCreate(false); }}>Plan what comes next</button></div>}
     {error && <div className="error-banner" role="alert">{error}</div>}
     {showSequence && <form className="calendar-create" onSubmit={(event) => { event.preventDefault(); void addSequence(); }}>
-      <div className="eyebrow">LEARNING SEQUENCE</div><h3 className="sequence-title">Plan what comes next</h3>
-      <label className="field-label" htmlFor="plan-title">PLAN NAME</label><input id="plan-title" className="title-input" value={planTitle} onChange={(e) => setPlanTitle(e.target.value)} placeholder="e.g. Cell biology revision"/>
-      <label className="field-label">FIRST ACTIVITY DATE</label><JalaliDatePicker label="FIRST ACTIVITY DATE" value={date} onChange={setDate} required/>
-      {sequence.map((item,index)=><div className="sequence-row" key={item.id}><label>ACTIVITY {index+1}<input className="title-input" value={item.title} onChange={(e)=>setSequence((rows)=>rows.map((row,i)=>i===index?{...row,title:e.target.value}:row))} placeholder={index===0?'Read the chapter':'Practice questions'}/></label>{index>0&&<label>DAYS AFTER PREVIOUS<input type="number" min="1" max="365" value={item.daysAfter} onChange={(e)=>setSequence((rows)=>rows.map((row,i)=>i===index?{...row,daysAfter:Number(e.target.value)}:row))}/></label>}<div className="sequence-row-actions"><button type="button" className="sequence-remove" disabled={index===0} onClick={()=>setSequence((rows)=>{const copy=[...rows];const entry=copy.splice(index,1)[0];copy.splice(index-1,0,entry);return copy;})}>Up</button><button type="button" className="sequence-remove" disabled={index===sequence.length-1} onClick={()=>setSequence((rows)=>{const copy=[...rows];const entry=copy.splice(index,1)[0];copy.splice(index+1,0,entry);return copy;})}>Down</button><button type="button" className="sequence-remove" disabled={sequence.length===1} onClick={()=>setSequence((rows)=>rows.filter((row)=>row.id!==item.id))}>Remove</button></div></div>)}
+      <h3 className="sequence-title">Plan what comes next</h3>
+      <label className="field-label" htmlFor="plan-title">Plan name</label><input id="plan-title" className="title-input" value={planTitle} onChange={(e) => setPlanTitle(e.target.value)} placeholder="e.g. Cell biology revision"/>
+      <label className="field-label">First activity date</label><JalaliDatePicker label="First activity date" value={date} onChange={setDate} required/>
+      {sequence.map((item,index)=><div className="sequence-row" key={item.id}><label>Activity {index+1}<input className="title-input" value={item.title} onChange={(e)=>setSequence((rows)=>rows.map((row,i)=>i===index?{...row,title:e.target.value}:row))} placeholder={index===0?'Read the chapter':'Practice questions'}/></label>{index>0&&<label>Days after previous<input type="number" min="1" max="365" value={item.daysAfter} onChange={(e)=>setSequence((rows)=>rows.map((row,i)=>i===index?{...row,daysAfter:Number(e.target.value)}:row))}/></label>}<div className="sequence-row-actions"><button type="button" className="sequence-remove" disabled={index===0} onClick={()=>setSequence((rows)=>{const copy=[...rows];const entry=copy.splice(index,1)[0];copy.splice(index-1,0,entry);return copy;})}>Up</button><button type="button" className="sequence-remove" disabled={index===sequence.length-1} onClick={()=>setSequence((rows)=>{const copy=[...rows];const entry=copy.splice(index,1)[0];copy.splice(index+1,0,entry);return copy;})}>Down</button><button type="button" className="sequence-remove" disabled={sequence.length===1} onClick={()=>setSequence((rows)=>rows.filter((row)=>row.id!==item.id))}>Remove</button></div></div>)}
       <div className="calendar-form-actions"><button type="button" className="quiet-button" onClick={()=>setSequence((rows)=>[...rows,{id:crypto.randomUUID(),title:'',daysAfter:3}])}>Add activity</button><button className="primary-button" type="submit" disabled={busy}>Save sequence</button><button type="button" className="quiet-button" onClick={()=>setShowSequence(false)}>Cancel</button></div>
     </form>}
     {showCreate && <form className="calendar-create" onSubmit={(event) => { event.preventDefault(); void add(); }}>
-      <label className="field-label" htmlFor="planned-title">ACTIVITY</label>
+      <label className="field-label" htmlFor="planned-title">Activity</label>
       <input id="planned-title" className="title-input" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Review chapter 4"/>
       <div className="calendar-form-grid">
-        <label>DATE<JalaliDatePicker label="DATE" value={date} onChange={setDate} required/></label>
-        <label>TIME (OPTIONAL)<input type="time" value={time} onChange={(e) => setTime(e.target.value)}/></label>
-        <label>DURATION (OPTIONAL)<input type="number" min="1" max="1440" value={duration} onChange={(e) => setDuration(e.target.value)} placeholder="Minutes"/></label>
+        <label>Date<JalaliDatePicker label="Date" value={date} onChange={setDate} required/></label>
+        <label>Time (optional)<input type="time" value={time} onChange={(e) => setTime(e.target.value)}/></label>
+        <label>Duration (optional)<input type="number" min="1" max="1440" value={duration} onChange={(e) => setDuration(e.target.value)} placeholder="Minutes"/></label>
       </div>
-      {!time && <label className="reminder-time-field">REMINDER TIME ON THIS DATE (OPTIONAL)<input type="time" value={reminderTime} onChange={(e) => setReminderTime(e.target.value)}/></label>}
+      {!time && <label className="reminder-time-field">Reminder time on this date (optional)<input type="time" value={reminderTime} onChange={(e) => setReminderTime(e.target.value)}/></label>}
       {time && <p className="reminder-note">A reminder is scheduled 15 minutes before this time. Browser notifications require permission; otherwise Still shows an in-app reminder while open.</p>}
       <div className="calendar-form-actions"><button className="primary-button" type="submit" disabled={busy}>Save planned session</button><button className="quiet-button" type="button" onClick={() => setShowCreate(false)}>Cancel</button></div>
     </form>}
     <div className={viewMode === 'agenda' ? 'calendar-layout agenda-only' : 'calendar-layout'}>
       {viewMode === 'month' && <div className="calendar-month">
-        <div className="calendar-month-head"><button aria-label="Previous month" onClick={() => { const next = addJalaliMonths(month, -1); setMonth(next); setSelected(monthStart(next)); }}><ChevronLeft size={17}/></button><h3>{formatJalaliMonthTitle(month)}</h3><button aria-label="Next month" onClick={() => { const next = addJalaliMonths(month, 1); setMonth(next); setSelected(monthStart(next)); }}><ChevronRight size={17}/></button></div>
+        <div className="calendar-month-head"><button aria-label="Previous month" onClick={() => { const next = addJalaliMonths(month, -1); setMonth(next); setSelected(monthStart(next)); }}><ChevronRight size={17}/></button><h3>{formatJalaliMonthTitle(month)}</h3><button aria-label="Next month" onClick={() => { const next = addJalaliMonths(month, 1); setMonth(next); setSelected(monthStart(next)); }}><ChevronLeft size={17}/></button></div>
         <div className="calendar-grid">{['ش','ی','د','س','چ','پ','ج'].map((day) => <span className="calendar-weekday" key={day}>{day}</span>)}
           {days.map((day) => <button key={day} className={'calendar-day'+(jalaliMonthKey(day)!==month?' outside':'')+(day===selected?' selected':'')+(day===today()?' today':'')} onClick={() => { setSelected(day); setMonth(jalaliMonthKey(day)); }}><span>{formatJalaliDay(day)}</span>{countFor(day)>0&&<i>{countFor(day)}</i>}</button>)}
         </div>
         <button className="calendar-today" onClick={() => { setSelected(today()); setMonth(jalaliMonthKey(today())); }}>Jump to today</button>
       </div>}
       {viewMode === 'week' && <div className="calendar-month calendar-week-view">
-        <div className="calendar-month-head"><button aria-label="Previous week" onClick={() => setSelected(addCalendarDays(selected, -7))}><ChevronLeft size={17}/></button><h3>هفتهٔ {formatJalaliDate(weekDays[0])}</h3><button aria-label="Next week" onClick={() => setSelected(addCalendarDays(selected, 7))}><ChevronRight size={17}/></button></div>
-        <div className="calendar-week-days">{weekDays.map((day) => <button key={day} className={day === selected ? 'selected' : ''} onClick={() => setSelected(day)}><small>{formatJalaliWeekday(day)}</small><strong>{formatJalaliDay(day)}</strong><i>{countFor(day)} planned</i></button>)}</div>
+        <div className="calendar-month-head"><button aria-label="Previous week" onClick={() => setSelected(addCalendarDays(selected, -7))}><ChevronRight size={17}/></button><h3>هفتهٔ {formatJalaliDate(weekDays[0])}</h3><button aria-label="Next week" onClick={() => setSelected(addCalendarDays(selected, 7))}><ChevronLeft size={17}/></button></div>
+        <div className="calendar-week-days">{weekDays.map((day) => <button key={day} className={day === selected ? 'selected' : ''} onClick={() => setSelected(day)}><small>{formatJalaliWeekday(day)}</small><strong>{formatJalaliDay(day)}</strong><i>{countFor(day) > 0 && <>{countFor(day)}<span className="sr-only"> planned</span></>}</i></button>)}</div>
         <button className="calendar-today" onClick={() => setSelected(today())}>Jump to today</button>
       </div>}
       <div className="calendar-agenda">
-        <div className="calendar-agenda-head"><div><div className="eyebrow">AGENDA</div><h3>{viewMode === 'agenda' ? 'Upcoming activities' : new Intl.DateTimeFormat('en',{timeZone:'UTC',weekday:'long',month:'long',day:'numeric'}).format(new Date(selected+'T12:00:00Z'))}</h3></div><span>{agendaItems.length} ACTIVITIES</span></div>
+        <div className="calendar-agenda-head"><div><h3>{viewMode === 'agenda' ? 'Upcoming activities' : new Intl.DateTimeFormat('en',{timeZone:'UTC',weekday:'long',month:'long',day:'numeric'}).format(new Date(selected+'T12:00:00Z'))}</h3></div><span>{agendaItems.length} activities</span></div>
         {agendaItems.length===0?<div className="calendar-empty">Nothing planned for this day.<button className="quiet-button" onClick={() => {setDate(selected);setShowCreate(true);}}>Add an activity <Plus size={13}/></button></div>:
           <div className="planned-list">{agendaItems.map((item)=><article className="planned-card" key={item.id}><div className="planned-card-main"><span className={'planned-status status-'+item.status}></span><div><strong>{item.title}</strong><small>{viewMode === 'agenda' ? formatJalaliDate(item.scheduledDate) + ' · ' : ''}{item.scheduledTime ?? 'Flexible time'}{item.estimatedDurationMinutes ? ' · '+item.estimatedDurationMinutes+' min' : ''} · {item.status.replace('_',' ')}</small></div></div>
-            {item.status==='scheduled'&&<div className="planned-actions"><button title="Start session" disabled={busy} onClick={()=>void perform(()=>onStartPlannedSession(item.id))}><Play size={14}/></button><button title="Edit activity" disabled={busy} onClick={()=>void editPlanned(item)}><Pencil size={14}/></button><button title="Reschedule" disabled={busy} onClick={()=>void move(item)}><ChevronRight size={14}/></button><button title="Skip" disabled={busy} onClick={()=>void skip(item)}><SkipForward size={14}/></button><button title="Cancel" disabled={busy} onClick={()=>void perform(()=>cancelSession(item.id))}><XCircle size={14}/></button></div>}
-            {item.status==='in_progress'&&<span className="planned-in-progress">IN PROGRESS</span>}
-            {item.status==='completed'&&<span className="planned-in-progress"><CheckCircle2 size={13}/> COMPLETED</span>}
+            {item.status==='scheduled'&&<div className="planned-actions"><button title="Start session" disabled={busy} onClick={()=>void perform(()=>onStartPlannedSession(item.id))}><Play size={14}/></button><button title="Edit activity" disabled={busy} onClick={()=>void editPlanned(item)}><Pencil size={14}/></button><button title="Reschedule" disabled={busy} onClick={()=>void move(item)}><CalendarClock size={14}/></button><button title="Skip" disabled={busy} onClick={()=>void skip(item)}><SkipForward size={14}/></button><button title="Cancel" disabled={busy} onClick={()=>void perform(()=>cancelSession(item.id))}><XCircle size={14}/></button></div>}
+            {item.status==='in_progress'&&<span className="planned-in-progress">In progress</span>}
+            {item.status==='completed'&&<span className="planned-in-progress"><CheckCircle2 size={13}/> Completed</span>}
           </article>)}</div>}
       </div>
     </div>

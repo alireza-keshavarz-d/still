@@ -152,12 +152,12 @@ export function ActivitySettings() {
   return (
     <section className="activity-settings">
       <div className="history-header">
-        <div><div className="eyebrow">YOUR PERSONAL CATALOG</div><h2>Activities</h2></div>
-        <span className="history-zone">{activities.filter((item) => item.archivedAt === null).length} ACTIVE</span>
+        <h2>Activities</h2>
+        <span className="history-zone">{activities.filter((item) => item.archivedAt === null).length} active</span>
       </div>
       <p className="settings-description">Manage the names used to organize your study sessions. Archived activities remain attached to historical sessions.</p>
       <form className="activity-create-form" onSubmit={(event) => { event.preventDefault(); void perform(() => createActivity(name)); }}>
-        <label className="field-label" htmlFor="new-activity">NEW ACTIVITY</label>
+        <label className="field-label" htmlFor="new-activity">New activity</label>
         <div className="activity-create-row">
           <input id="new-activity" className="title-input" value={name} maxLength={80}
             onChange={(event) => setName(event.target.value)} placeholder="e.g. Linear Algebra" />

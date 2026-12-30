@@ -71,10 +71,10 @@ describe('CalendarPage regression integration', () => {
   it('creates a timed session with duration and default reminder', async () => {
     render(<CalendarPage onStartPlannedSession={vi.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: /Plan session/ }));
-    fireEvent.change(screen.getByLabelText('ACTIVITY'), { target: { value: 'Review chapter' } });
-    fireEvent.change(screen.getByLabelText('DATE'), { target: { value: '۱۴۰۵/۰۸/۱۴' } });
-    fireEvent.change(screen.getByLabelText('TIME (OPTIONAL)'), { target: { value: '10:00' } });
-    fireEvent.change(screen.getByLabelText('DURATION (OPTIONAL)'), { target: { value: '45' } });
+    fireEvent.change(screen.getByLabelText('Activity'), { target: { value: 'Review chapter' } });
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '۱۴۰۵/۰۸/۱۴' } });
+    fireEvent.change(screen.getByLabelText('Time (optional)'), { target: { value: '10:00' } });
+    fireEvent.change(screen.getByLabelText('Duration (optional)'), { target: { value: '45' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save planned session' }));
     await waitFor(() => expect(mocks.createPlannedSession).toHaveBeenCalledWith(expect.objectContaining({
       title: 'Review chapter', scheduledDate: '2026-11-05', scheduledTime: '10:00',
@@ -87,8 +87,8 @@ describe('CalendarPage regression integration', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Plan session/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Save planned session' }));
     expect((await screen.findByRole('alert')).textContent).toContain('Activity title is required.');
-    fireEvent.change(screen.getByLabelText('ACTIVITY'), { target: { value: 'Practice' } });
-    fireEvent.change(screen.getByLabelText('REMINDER TIME ON THIS DATE (OPTIONAL)'), { target: { value: '18:30' } });
+    fireEvent.change(screen.getByLabelText('Activity'), { target: { value: 'Practice' } });
+    fireEvent.change(screen.getByLabelText('Reminder time on this date (optional)'), { target: { value: '18:30' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save planned session' }));
     await waitFor(() => expect(mocks.createPlannedSession).toHaveBeenCalledWith(expect.objectContaining({
       scheduledTime: null, reminderEnabled: true, reminderMinutesBefore: null, reminderTime: '18:30'
@@ -99,7 +99,7 @@ describe('CalendarPage regression integration', () => {
     mocks.createPlannedSession.mockRejectedValueOnce(new Error('write failed'));
     render(<CalendarPage onStartPlannedSession={vi.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: /Plan session/ }));
-    fireEvent.change(screen.getByLabelText('ACTIVITY'), { target: { value: 'Failing' } });
+    fireEvent.change(screen.getByLabelText('Activity'), { target: { value: 'Failing' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save planned session' }));
     expect((await screen.findByRole('alert')).textContent).toContain('write failed');
   });
@@ -109,12 +109,12 @@ describe('CalendarPage regression integration', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Build a sequence' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save sequence' }));
     expect((await screen.findByRole('alert')).textContent).toContain('Enter a plan name');
-    fireEvent.change(screen.getByLabelText('PLAN NAME'), { target: { value: 'Biology revision' } });
-    fireEvent.change(screen.getByLabelText('FIRST ACTIVITY DATE'), { target: { value: '۱۴۰۵/۰۸/۱۴' } });
+    fireEvent.change(screen.getByLabelText('Plan name'), { target: { value: 'Biology revision' } });
+    fireEvent.change(screen.getByLabelText('First activity date'), { target: { value: '۱۴۰۵/۰۸/۱۴' } });
     fireEvent.change(screen.getByPlaceholderText('Read the chapter'), { target: { value: 'Read chapter' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add activity' }));
     fireEvent.change(screen.getByPlaceholderText('Practice questions'), { target: { value: 'Practice' } });
-    fireEvent.change(screen.getByLabelText('DAYS AFTER PREVIOUS'), { target: { value: '4' } });
+    fireEvent.change(screen.getByLabelText('Days after previous'), { target: { value: '4' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save sequence' }));
     await waitFor(() => expect(mocks.createStudyPlan).toHaveBeenCalledWith('Biology revision', [
       expect.objectContaining({ scheduledDate: '2026-11-05', schedulingMode: 'fixed' }),
@@ -132,8 +132,8 @@ describe('CalendarPage regression integration', () => {
       .mockReturnValueOnce('۱۴۰۵/۰۸/۲۱').mockReturnValueOnce('1');
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<CalendarPage onStartPlannedSession={start} />);
-    expect(await screen.findByText('IN PROGRESS')).toBeTruthy();
-    expect(screen.getByText('COMPLETED')).toBeTruthy();
+    expect(await screen.findByText('In progress')).toBeTruthy();
+    expect(screen.getByText('Completed')).toBeTruthy();
     const card = screen.getByText('Review chapter').closest('article') as HTMLElement;
     fireEvent.click(within(card).getByTitle('Start session'));
     await waitFor(() => expect(start).toHaveBeenCalledWith('p1'));

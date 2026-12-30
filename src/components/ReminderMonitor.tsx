@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { findDueReminders } from '../application/reminderService';
 import { getAllPlannedSessions, markReminderNotified } from '../data/planningRepository';
 
-export default function ReminderMonitor() {
+export default function ReminderMonitor({ showPrompt = true }: { showPrompt?: boolean }) {
   const [message, setMessage] = useState('');
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(
     'Notification' in window ? Notification.permission : 'unsupported'
@@ -35,8 +35,8 @@ export default function ReminderMonitor() {
   }
 
   return <div className="reminder-monitor">
-    {permission !== 'granted' && permission !== 'unsupported' && <button className="reminder-enable" onClick={() => void enable()}>Enable browser notifications</button>}
-    {permission === 'unsupported' && <span className="reminder-note">Browser notifications are unavailable; in-app reminders are used while this page is open.</span>}
+    {showPrompt && permission !== 'granted' && permission !== 'unsupported' && <button className="reminder-enable" onClick={() => void enable()}>Enable browser notifications</button>}
+    {showPrompt && permission === 'unsupported' && <span className="reminder-note">Browser notifications are unavailable; in-app reminders are used while this page is open.</span>}
     {message && <div className="calendar-reminder" role="status">{message}<button onClick={() => setMessage('')}>Dismiss</button></div>}
   </div>;
 }

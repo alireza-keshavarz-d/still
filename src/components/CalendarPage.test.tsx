@@ -44,9 +44,9 @@ describe('CalendarPage', () => {
   it('creates a standalone planned session from the quick planner', async () => {
     render(<CalendarPage onStartPlannedSession={vi.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: /Plan session/ }));
-    fireEvent.change(screen.getByLabelText('ACTIVITY'), { target: { value: 'Review chapter' } });
-    fireEvent.change(screen.getByLabelText('DATE'), { target: { value: '۱۴۰۵/۰۸/۱۴' } });
-    fireEvent.change(screen.getByLabelText('TIME (OPTIONAL)'), { target: { value: '10:00' } });
+    fireEvent.change(screen.getByLabelText('Activity'), { target: { value: 'Review chapter' } });
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '۱۴۰۵/۰۸/۱۴' } });
+    fireEvent.change(screen.getByLabelText('Time (optional)'), { target: { value: '10:00' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save planned session' }));
     await waitFor(() => expect(mocks.createPlannedSession).toHaveBeenCalledWith(expect.objectContaining({
       title: 'Review chapter', scheduledDate: '2026-11-05', scheduledTime: '10:00', reminderEnabled: true, reminderMinutesBefore: 15
@@ -58,6 +58,6 @@ describe('CalendarPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Build a sequence' }));
     expect(screen.getByText('Plan what comes next')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Add activity' }));
-    expect(screen.getByText('ACTIVITY 2')).toBeTruthy();
+    expect(screen.getByText('Activity 2')).toBeTruthy();
   });
 });
