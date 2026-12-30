@@ -355,3 +355,18 @@ kbd { display: inline-grid; min-width: 51px; height: 24px; place-items: center; 
   font-size: 19px;
   font-weight: 600;
 }
+
+/* Manual session entry */
+.history-actions{display:flex;align-items:center;gap:14px}
+.history-actions .quiet-button{font-size:12px}
+.manual-session{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:16px;padding:20px;border:1px solid var(--soft-line);border-radius:15px;background:rgba(17,23,19,.92)}
+.manual-field{display:flex;flex-direction:column;gap:6px;min-width:0;color:#9aa89e;font-size:12px}
+.manual-wide,.manual-message,.manual-actions{grid-column:1/-1}
+.manual-field input[type=time],.manual-field textarea,.manual-field .title-input,.manual-field .jalali-date-input-row input{box-sizing:border-box;width:100%;min-height:44px;margin:0;padding:10px;border:1px solid #29382d;border-radius:8px;background:#141d17;color:var(--text);font:inherit;font-size:12px;color-scheme:dark}
+.manual-field textarea{resize:vertical}
+.manual-field .jalali-date-input-row button{width:44px;height:44px}
+.manual-message{margin:0;color:#c5dfc8;font-size:12px}
+.manual-error{color:#e4b8ae}
+.manual-actions{display:flex;flex-wrap:wrap;gap:8px}
+.history-delete{align-self:flex-start;min-height:44px;padding:0 14px;border:1px solid #65433d;border-radius:9px;background:transparent;color:#e4b8ae;font-size:12px;cursor:pointer}
+@media(max-width:560px){.manual-session{grid-template-columns:1fr;padding:14px}.history-header{flex-wrap:wrap}.history-actions{width:100%;justify-content:space-between}}

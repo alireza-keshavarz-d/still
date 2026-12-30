@@ -5,7 +5,7 @@ import {
   MoonStar, Pause, Pencil, Play, Plus, RotateCcw, Sparkles, Square, Timer, X
 } from 'lucide-react';
 import {
-  checkpointRunningSession, getAllIntervals, getAllSessions, getRecoveryCandidate,
+  checkpointRunningSession, deleteManualSession, getAllIntervals, getAllSessions, getRecoveryCandidate,
   pauseSession, recoverInterruptedSession, resumeSession, startSession, startPlannedSession, stopSession,
   updateSessionDetails
 } from './data/sessionRepository';
@@ -18,6 +18,7 @@ import type { DailyHistoryEntry, RecoveryCandidate, StudyInterval, StudySession 
 import CalendarPage from './components/CalendarPage';
 import ReminderMonitor from './components/ReminderMonitor';
 import InsightsPage from './components/InsightsPage';
+import ManualSessionForm from './components/ManualSessionForm';
 
 type View = 'focus' | 'history' | 'calendar' | 'insights' | 'settings';
 const TIME_ZONE = DEFAULT_TIME_ZONE;
@@ -46,6 +47,7 @@ function App() {
   const [error, setError] = useState('');
   const [recovery, setRecovery] = useState<RecoveryCandidate | null>(null);
   const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
+  const [addingPast, setAddingPast] = useState(false);
   const [lastCompletedTitle, setLastCompletedTitle] = useState<string | null>(null);
 
   const currentSession = !creating ? sessions.find((session) => session.id === selectedId) : undefined;
@@ -235,6 +237,12 @@ function App() {
     }
   }
 
+  async function removeManualSession(session: StudySession) {
+    if (!window.confirm(`Delete “${session.title}”? This cannot be undone.`)) return;
+    const succeeded = await perform(() => deleteManualSession(session.id));
+    if (succeeded) setExpandedHistoryId(null);
+  }
+
   function selectPausedSession(session: StudySession) {
     setSelectedId(session.id);
     setCreating(false);
@@ -379,7 +387,11 @@ function App() {
           </section>
         ) : view === 'history' ? (
           <section className="history-layout">
-            <div className="history-header"><div><div className="eyebrow">YOUR STUDY RECORD</div><h2>Past sessions</h2></div><div className="history-zone">DAILY TOTALS · ASIA/TEHRAN</div></div>
+            <div className="history-header"><div><div className="eyebrow">YOUR STUDY RECORD</div><h2>Past sessions</h2></div><div className="history-actions"><div className="history-zone">DAILY TOTALS · ASIA/TEHRAN</div>
+              {!addingPast && <button className="quiet-button" onClick={() => setAddingPast(true)}><Plus size={15} /> Add past session</button>}
+            </div></div>
+            {addingPast && <ManualSessionForm onCancel={() => setAddingPast(false)}
+              onSaved={async () => { await reload(); setAddingPast(false); }} />}
             {dailyHistory.length === 0 ? (
               <div className="empty-history"><div className="empty-icon"><History size={23} /></div><h3>Nothing here yet.</h3><p>Your sessions will appear here, grouped by day.</p><button className="primary-button" onClick={() => setView('focus')}>Start your first session <ArrowRight size={15} /></button></div>
             ) : (
@@ -387,7 +399,7 @@ function App() {
                 {dailyHistory.map((day) => (
                   <HistoryDay key={day.date} day={day} expandedId={expandedHistoryId}
                     onSelect={(id) => setExpandedHistoryId((current) => current === id ? null : id)}
-                    onEdit={persistSessionDetails} />
+                    onEdit={persistSessionDetails} onDelete={removeManualSession} />
                 ))}
               </div>
             )}
@@ -427,9 +439,10 @@ interface HistoryDayProps {
   expandedId: string | null;
   onSelect: (id: string) => void;
   onEdit: (id: string, title: string, note: string) => Promise<boolean>;
+  onDelete: (session: StudySession) => Promise<void>;
 }
 
-function HistoryDay({ day, expandedId, onSelect, onEdit }: HistoryDayProps) {
+function HistoryDay({ day, expandedId, onSelect, onEdit, onDelete }: HistoryDayProps) {
   return (
     <section className="history-day">
       <div className="history-day-heading">
@@ -445,6 +458,7 @@ function HistoryDay({ day, expandedId, onSelect, onEdit }: HistoryDayProps) {
             expanded={expandedId === session.id}
             onSelect={() => onSelect(session.id)}
             onEdit={onEdit}
+            onDelete={onDelete}
           />
         ))}
       </div>
@@ -458,9 +472,10 @@ interface HistorySessionRowProps {
   expanded: boolean;
   onSelect: () => void;
   onEdit: HistoryDayProps['onEdit'];
+  onDelete: HistoryDayProps['onDelete'];
 }
 
-function HistorySessionRow({ session, durationMs, expanded, onSelect, onEdit }: HistorySessionRowProps) {
+function HistorySessionRow({ session, durationMs, expanded, onSelect, onEdit, onDelete }: HistorySessionRowProps) {
   const [titleDraft, setTitleDraft] = useState(session.title);
   const [noteDraft, setNoteDraft] = useState(session.note);
   const [saving, setSaving] = useState(false);
@@ -491,7 +506,7 @@ function HistorySessionRow({ session, durationMs, expanded, onSelect, onEdit }: 
         <span className={'history-session-mark ' + (session.status === 'running' ? 'mark-running' : '')}><CircleDot size={15} /></span>
         <span className="history-session-copy">
           <strong>{session.title}</strong>
-          <span>{formatClock(session.startedAt, TIME_ZONE).slice(0, 5)} · {statusLabel(session.status)}</span>
+          <span>{formatClock(session.startedAt, TIME_ZONE).slice(0, 5)} · {statusLabel(session.status)}{session.source === 'manual' ? ' · ADDED MANUALLY' : ''}</span>
         </span>
         <span className="history-session-duration">{formatCompactDuration(durationMs)}</span>
         <ChevronRight className={expanded ? 'chevron-open' : ''} size={16} />
@@ -517,6 +532,9 @@ function HistorySessionRow({ session, durationMs, expanded, onSelect, onEdit }: 
             placeholder="Add a note about this session…" />
           <span>Started {formatClock(session.startedAt, TIME_ZONE)}{session.endedAt ? ' · Finished ' + formatClock(session.endedAt, TIME_ZONE) : ''}</span>
           <span className="history-save-status">{saveError || (saving ? 'Saving changes…' : 'Changes are saved automatically')}</span>
+          {session.source === 'manual' && (
+            <button type="button" className="history-delete" onClick={() => void onDelete(session)}>Delete entry</button>
+          )}
         </div>
       )}
     </article>

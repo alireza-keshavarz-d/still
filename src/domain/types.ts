@@ -21,6 +21,8 @@ export interface StudySession {
   startedAt: number;
   endedAt: number | null;
   timezone: string;
+  /** Set only for sessions entered after the fact; absent for timed sessions. */
+  source?: 'manual';
   createdAt: number;
   updatedAt: number;
 }

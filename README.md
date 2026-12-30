@@ -8,6 +8,7 @@ Still records focused study time through explicit sessions and active intervals.
 
 - Live clock and daily accounting in `Asia/Tehran`.
 - Start, pause, resume, and stop study sessions.
+- Add past sessions studied away from the app (Jalali date, start and end time). Entries cannot overlap recorded time or exceed 16 hours, and can be deleted.
 - Multiple independent sessions per day; one running session per local database.
 - Editable session names and notes with automatic local saving.
 - Canonical activity catalog with normalized autocomplete, typo suggestions, and inline activity creation.

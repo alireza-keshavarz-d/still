@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { database } from './database';
 import {
   ActiveSessionExistsError, getAllIntervals, getAllSessions, getRecoveryCandidate,
-  pauseSession, recoverInterruptedSession, resumeSession, startSession, stopSession, updateSessionDetails
+  deleteManualSession, logSession, pauseSession, recoverInterruptedSession, resumeSession, startSession, stopSession, updateSessionDetails
 } from './sessionRepository';
 
 describe('session lifecycle persistence', () => {
@@ -76,5 +76,72 @@ describe('session lifecycle persistence', () => {
     await recoverInterruptedSession(session.id, true, 20_000);
     const candidate = await getRecoveryCandidate();
     expect(candidate?.interval.checkpointAt).toBe(20_000);
+  });
+});
+
+describe('manual session entry', () => {
+  const hour = 3_600_000;
+  const now = 100 * hour;
+
+  beforeEach(async () => {
+    await database.delete();
+    await database.open();
+  });
+  afterEach(async () => {
+    await database.delete();
+  });
+
+  it('saves a completed session with one closed interval and an activity', async () => {
+    const session = await logSession({ title: 'Physics', note: 'Library', startedAt: hour, endedAt: 3 * hour }, now);
+    const [stored] = await getAllSessions();
+    const intervals = await getAllIntervals();
+    expect(stored).toMatchObject({ id: session.id, status: 'completed', source: 'manual', title: 'Physics', note: 'Library' });
+    expect(stored.activityId).not.toBe('');
+    expect(intervals).toHaveLength(1);
+    expect(intervals[0]).toMatchObject({ startedAt: hour, endedAt: 3 * hour });
+  });
+
+  it.each([
+    ['the same range', 10, 12], ['a range inside', 10.5, 11], ['a range around', 9, 13],
+    ['the start', 9, 10.5], ['the end', 11.5, 13]
+  ])('rejects %s of recorded time', async (_name, from, to) => {
+    await logSession({ title: 'First', startedAt: 10 * hour, endedAt: 12 * hour }, now);
+    await expect(logSession({ title: 'Second', startedAt: from * hour, endedAt: to * hour }, now)).rejects.toThrow('overlaps');
+    expect(await getAllSessions()).toHaveLength(1);
+  });
+
+  it('allows ranges that only touch', async () => {
+    await logSession({ title: 'First', startedAt: 10 * hour, endedAt: 12 * hour }, now);
+    await logSession({ title: 'Before', startedAt: 9 * hour, endedAt: 10 * hour }, now);
+    await logSession({ title: 'After', startedAt: 12 * hour, endedAt: 13 * hour }, now);
+    expect(await getAllSessions()).toHaveLength(3);
+  });
+
+  it('rejects time covered by a running session, but allows earlier time', async () => {
+    await startSession('Live', '', 50 * hour);
+    await expect(logSession({ title: 'Past', startedAt: 49 * hour, endedAt: 51 * hour }, now)).rejects.toThrow('overlaps');
+    await logSession({ title: 'Past', startedAt: 48 * hour, endedAt: 49 * hour }, now);
+    expect(await getAllSessions()).toHaveLength(2);
+  });
+
+  it.each([
+    ['an empty range', 5, 5], ['a reversed range', 6, 5], ['a future end', 99, 101], ['more than 16 hours', 1, 18]
+  ])('rejects %s', async (_name, from, to) => {
+    await expect(logSession({ title: 'Bad', startedAt: from * hour, endedAt: to * hour }, now)).rejects.toThrow();
+    expect(await getAllSessions()).toHaveLength(0);
+  });
+
+  it('deletes a manual session and its interval', async () => {
+    const session = await logSession({ title: 'Physics', startedAt: hour, endedAt: 2 * hour }, now);
+    await deleteManualSession(session.id);
+    expect(await getAllSessions()).toHaveLength(0);
+    expect(await getAllIntervals()).toHaveLength(0);
+  });
+
+  it('does not delete a timed session', async () => {
+    const session = await startSession('Timed', '', hour);
+    await stopSession(session.id, 2 * hour);
+    await expect(deleteManualSession(session.id)).rejects.toThrow('manually added');
+    expect(await getAllSessions()).toHaveLength(1);
   });
 });

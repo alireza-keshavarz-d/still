@@ -1,6 +1,8 @@
 import { database } from './database';
 import type { RecoveryCandidate, StudyInterval, StudySession } from '../domain/types';
 import { DEFAULT_TIME_ZONE } from '../domain/types';
+import { validateManualRange } from '../domain/manualSession';
+import { formatClock } from '../domain/time';
 import { resolveActivityInTransaction } from './activityRepository';
 import { recalculateRelativeSessions } from '../domain/planning/scheduling';
 
@@ -53,6 +55,51 @@ export async function startSession(title: string, note = '', now = Date.now()): 
   return session;
 }
 
+
+export interface ManualSessionInput {
+  title: string;
+  note?: string;
+  startedAt: number;
+  endedAt: number;
+}
+
+/** Records study time that happened away from the app as a completed session. */
+export async function logSession(input: ManualSessionInput, now = Date.now()): Promise<StudySession> {
+  const { startedAt, endedAt } = input;
+  validateManualRange(startedAt, endedAt, now);
+  const session: StudySession = {
+    id: createId(), activityId: '', title: input.title.trim() || 'Study session', note: input.note ?? '',
+    status: 'completed', startedAt, endedAt, timezone: DEFAULT_TIME_ZONE, source: 'manual',
+    createdAt: now, updatedAt: now
+  };
+
+  await database.transaction('rw', database.sessions, database.intervals, database.activities, async () => {
+    // The overlap check shares the write transaction so two saves cannot both pass it.
+    const overlap = await database.intervals.where('startedAt').below(endedAt)
+      .filter((interval) => (interval.endedAt ?? now) > startedAt).first();
+    if (overlap) {
+      const other = await database.sessions.get(overlap.sessionId);
+      const from = formatClock(overlap.startedAt, DEFAULT_TIME_ZONE).slice(0, 5);
+      const to = overlap.endedAt === null ? 'now' : formatClock(overlap.endedAt, DEFAULT_TIME_ZONE).slice(0, 5);
+      throw new Error(`This overlaps “${other?.title ?? 'another session'}” (${from} to ${to}).`);
+    }
+    const activity = await resolveActivityInTransaction(session.title, now);
+    session.activityId = activity.id;
+    session.title = activity.name;
+    await database.sessions.add(session);
+    await database.intervals.add({ id: createId(), sessionId: session.id, startedAt, endedAt, checkpointAt: endedAt });
+  });
+  return session;
+}
+
+export async function deleteManualSession(sessionId: string): Promise<void> {
+  await database.transaction('rw', database.sessions, database.intervals, async () => {
+    const session = await database.sessions.get(sessionId);
+    if (!session || session.source !== 'manual') throw new Error('Only manually added sessions can be deleted.');
+    await database.intervals.where('sessionId').equals(sessionId).delete();
+    await database.sessions.delete(sessionId);
+  });
+}
 
 export async function startPlannedSession(plannedSessionId: string, now = Date.now()): Promise<StudySession> {
   let created: StudySession | null = null;
